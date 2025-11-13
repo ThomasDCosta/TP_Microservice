@@ -65,16 +65,16 @@ def utilisateurs():
         utilisateur = cursor.fetchone()
 
         if utilisateur and check_password_hash(utilisateur["mdp"], mdp):
-        # ✅ Génération du token JWT
+        # Génération du token JWT
             expiration = datetime.datetime.utcnow() + datetime.timedelta(hours=1)
             token = jwt.encode({"nom": nom, "exp": expiration}, SECRET_KEY, algorithm="HS256")
 
-        # ✅ Mise à jour du token dans la base
+        # Mise à jour du token dans la base
             cursor.execute("UPDATE utilisateurs SET token = ? WHERE nom = ?", (token, nom))
             conn.commit()
             conn.close()
 
-        # ✅ Envoi du token au template
+        # Envoi du token au template
             return render_template('article.html', nom=nom, token=token)
         else:
             conn.close()
@@ -88,7 +88,7 @@ def articles():
     articles_nouveaux = request.form.getlist('article')
 
     try:
-        # ✅ Vérifie la validité du token JWT
+        # Vérifie la validité du token JWT
         payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
         nom = payload['nom']
     except jwt.ExpiredSignatureError:
@@ -98,7 +98,7 @@ def articles():
         erreur = "Token invalide. Connexion requise."
         return render_template('index.html', erreur=erreur)
 
-    # ✅ Vérifie si le token correspond à celui stocké en base
+    # Vérifie si le token correspond à celui stocké en base
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT token FROM utilisateurs WHERE nom = ?", (nom,))
@@ -109,7 +109,7 @@ def articles():
         erreur = "Session invalide ou utilisateur déconnecté."
         return render_template('index.html', erreur=erreur)
 
-    # ✅ Si tout est bon, on affiche la page panier
+    # Si tout est bon, on affiche la page panier
     return render_template('panier.html', articles=articles_nouveaux, nom=nom)
 
 
