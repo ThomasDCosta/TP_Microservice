@@ -1,136 +1,192 @@
-from flask import render_template, request
-from app import app
-
-import pybreaker, random, time
+from flask import Flask, request, jsonify, Response, redirect, url_for, render_template
+from functools import wraps
+import json
 import sqlite3
+import secrets
 from werkzeug.security import generate_password_hash, check_password_hash
-import jwt
-import datetime
+import pybreaker
+import random
+import time
 
-SECRET_KEY = "secret123"
 
-# Circuit breaker bancaire
 breaker = pybreaker.CircuitBreaker(fail_max=3, reset_timeout=30)
 TIMEOUT = 2
+
+def appeler_banque(nom):
+    # Simulation d’un temps de réponse entre 1.5 et 3 secondes
+    duree = random.uniform(1.5, 3)
+    time.sleep(duree)
+
+    # Si trop lent → erreur → breaker l’enregistre
+    if duree > TIMEOUT:
+        raise Exception(f"Service trop lent ({duree:.2f}s)")
+
+    return f"Transaction approuvée pour {nom} en {duree:.2f} secondes"
+
 
 
 def get_db_connection():
     conn = sqlite3.connect('utilisateurs.db')
-    conn.row_factory = sqlite3.Row  # pour accéder aux colonnes par nom
+    conn.row_factory = sqlite3.Row
     return conn
 
+def generate_simple_token(nom):
+    random_part = secrets.token_hex(8)  # 16 caractères hexadécimaux
+    return f"{nom}_{random_part}"
+
+
+
+app = Flask(__name__)
+
+
+
+# Décorateur pour protéger les routes (HTML et API)
+def require_token(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        token = request.args.get('token') or request.form.get('token')
+
+        if not token:
+            return redirect(url_for('login'))
+
+        # Extraction du nom depuis le token nom_xxxxx
+        if "_" not in token:
+            return redirect(url_for('login'))
+
+        username = token.split("_")[0]
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT token FROM utilisateurs WHERE nom = ?", (username,))
+        user = cursor.fetchone()
+        conn.close()
+
+        if not user or user["token"] != token:
+            return redirect(url_for('login'))
+
+        return func(*args, **kwargs)
+    return wrapper
+
+# Page de connexion / inscription
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        action = request.form.get('action')
+        username = request.form.get('username')
+        password = request.form.get('password')
+
+        if not username or not password:
+            return "Nom et mot de passe requis", 400
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # ----- INSCRIPTION -----
+        if action == 'register':
+
+            cursor.execute("SELECT * FROM utilisateurs WHERE nom = ?", (username,))
+            user = cursor.fetchone()
+
+            if user:
+                conn.close()
+                return "Nom déjà utilisé", 400
+
+            password_hash = generate_password_hash(password)
+            token = generate_simple_token(username)
+
+            cursor.execute(
+                "INSERT INTO utilisateurs (nom, mdp, token) VALUES (?, ?, ?)",
+                (username, password_hash, token)
+            )
+            conn.commit()
+            conn.close()
+
+            return redirect(url_for('article_page', token=token, username=username))
+
+        # ----- CONNEXION -----
+        elif action == 'login':
+
+            cursor.execute("SELECT * FROM utilisateurs WHERE nom = ?", (username,))
+            user = cursor.fetchone()
+
+            if not user or not check_password_hash(user["mdp"], password):
+                conn.close()
+                return "Nom ou mot de passe invalide", 401
+
+            token = generate_simple_token(username)
+
+            cursor.execute("UPDATE utilisateurs SET token = ? WHERE nom = ?", (token, username))
+            conn.commit()
+            conn.close()
+
+            return redirect(url_for('article_page', token=token, username=username))
+
+    return render_template('login.html')
+
+
+
+# Page des articles (protégée)
+@app.route('/article_page', methods=['GET', 'POST'])
+@require_token
+def article_page():
+    token = request.args.get('token')
+    username = token.split("_")[0]
+    return render_template('article.html', username=username, token=token)
+
+
+
+# Ajout d’articles → Panier (protégé)
+@app.route('/panier', methods=['POST'])
+@require_token
+def articles():
+    token = request.form.get('token')
+    username = token.split("_")[0]
+    articles_nouveaux = request.form.getlist('article')
+
+    return render_template('panier.html', articles=articles_nouveaux, username=username, token=token)
+
+
+
+# Route protégée JSON
+@app.route('/protected')
+@require_token
+def protected():
+    token = request.args.get('token')
+    data = {"message": f"Accès autorisé pour {token} !"}
+    return Response(json.dumps(data, ensure_ascii=False), mimetype='application/json; charset=utf-8')
 
 
 @app.route('/')
-def formulaire():
+def index():
     return render_template('index.html')
 
-
-@app.route('/api/utilisateurs', methods=['POST'])
-def utilisateurs():
-    nom = request.form.get('nom')
-    mdp = request.form.get('mdp')
-    action = request.form.get('action')
-
-    conn = get_db_connection()
-    cursor = conn.cursor()
-
-    if action == "creation":
-    # Vérifie si l'utilisateur existe déjà
-        cursor.execute("SELECT * FROM utilisateurs WHERE nom = ?", (nom,))
-        utilisateur = cursor.fetchone()
-        if utilisateur:
-            erreur = "Cet utilisateur existe déjà."
-            conn.close()
-            return render_template('index.html', erreur=erreur)
-        else:
-            # Hache le mot de passe
-            mdp_hache = generate_password_hash(mdp)
-
-            # 🔹 Génère un token JWT pour le nouvel utilisateur
-            expiration = datetime.datetime.utcnow() + datetime.timedelta(hours=1)
-            token = jwt.encode({"nom": nom, "exp": expiration}, SECRET_KEY, algorithm="HS256")
-
-            # 🔹 Insère le nouvel utilisateur avec son token
-            cursor.execute("INSERT INTO utilisateurs (nom, mdp, token) VALUES (?, ?, ?)", (nom, mdp_hache, token))
-            conn.commit()
-            conn.close()
-
-            # 🔹 Envoie le token au template article.html
-            return render_template('article.html', nom=nom, token=token)
-
-
-    elif action == "connexion":
-        cursor.execute("SELECT * FROM utilisateurs WHERE nom = ?", (nom,))
-        utilisateur = cursor.fetchone()
-
-        if utilisateur and check_password_hash(utilisateur["mdp"], mdp):
-        # Génération du token JWT
-            expiration = datetime.datetime.utcnow() + datetime.timedelta(hours=1)
-            token = jwt.encode({"nom": nom, "exp": expiration}, SECRET_KEY, algorithm="HS256")
-
-        # Mise à jour du token dans la base
-            cursor.execute("UPDATE utilisateurs SET token = ? WHERE nom = ?", (token, nom))
-            conn.commit()
-            conn.close()
-
-        # Envoi du token au template
-            return render_template('article.html', nom=nom, token=token)
-        else:
-            conn.close()
-            erreur = "Nom d'utilisateur ou mot de passe incorrect."
-            return render_template('index.html', erreur=erreur)
-
-
-@app.route('/api/article', methods=['POST'])
-def articles():
-    token = request.form.get('token')
-    articles_nouveaux = request.form.getlist('article')
-
-    try:
-        # Vérifie la validité du token JWT
-        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
-        nom = payload['nom']
-    except jwt.ExpiredSignatureError:
-        erreur = "Votre session a expiré. Veuillez vous reconnecter."
-        return render_template('index.html', erreur=erreur)
-    except jwt.InvalidTokenError:
-        erreur = "Token invalide. Connexion requise."
-        return render_template('index.html', erreur=erreur)
-
-    # Vérifie si le token correspond à celui stocké en base
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute("SELECT token FROM utilisateurs WHERE nom = ?", (nom,))
-    utilisateur = cursor.fetchone()
-    conn.close()
-
-    if not utilisateur or utilisateur['token'] != token:
-        erreur = "Session invalide ou utilisateur déconnecté."
-        return render_template('index.html', erreur=erreur)
-
-    # Si tout est bon, on affiche la page panier
-    return render_template('panier.html', articles=articles_nouveaux, nom=nom)
-
-
-
-# Simulation bancaire
-def appeler_banque(nom):
-    duree = random.uniform(1.5, 3)
-    time.sleep(duree)
-    if duree > TIMEOUT:
-        raise Exception(f"Service trop lent ({duree:.2f}s)")
-    return f"Transaction approuvée pour {nom} en {duree:.2f} secondes"
-
-@app.route('/api/banque', methods=['POST'])
+@app.route('/banque', methods=['POST'])
+@require_token
 def banque():
-    nom = request.form.get('nom')
+    nom = request.form.get('username') or request.form.get('nom')
+    token = request.form.get('token')
+
+    # Selon ton HTML il peut s’appeler username ou nom
+
     if breaker.current_state == "open":
-        resultat = "Le service bancaire est temporairement bloqué."
+        resultat = "Le service bancaire est temporairement désactivé (circuit open)."
     else:
         try:
             resultat = breaker.call(appeler_banque, nom)
         except Exception as e:
             resultat = str(e)
+
     etat = breaker.current_state
-    return render_template('banque.html', nom=nom, resultat=f"{resultat}<br>État : {etat}")
+
+    return render_template(
+        'banque.html',
+        nom=nom,
+        resultat=resultat,
+        etat=etat,
+        token=token
+    )
+
+
+
+if __name__ == '__main__':
+    app.run(debug=True)

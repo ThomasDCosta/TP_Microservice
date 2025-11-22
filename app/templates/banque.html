@@ -51,11 +51,13 @@
       font-weight: 600;
     }
   </style>
-</head>
-<body>
-  <div class="container">
-    <h2>Résultat pour {{ nom }}</h2>
-    <p>{{ resultat|safe }}</p>
-  </div>
-</body>
-</html>
+<h2>Opération bancaire pour {{ nom }}</h2>
+
+<p>{{ resultat }}</p>
+<p>État du circuit : {{ etat }}</p>
+
+<form method="POST" action="/banque">
+    <input type="hidden" name="nom" value="{{ nom }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit">Réessayer</button>
+</form>

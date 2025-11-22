@@ -112,20 +112,11 @@
       <p class="erreur">{{ erreur }}</p>
     {% endif %}
 
-    <form action="/api/utilisateurs" method="post">
-      <label for="nom">Nom :</label>
-      <input type="text" id="nom" name="nom" required>
+    <form action="/login" method="get">
+    <button type="submit">Se connecter via OAuth</button>
 
-      <label for="mdp">Mot de passe :</label>
-      <input type="password" id="mdp" name="mdp" required>
+</form>
 
-      <div class="radio-group">
-        <label><input type="radio" id="connexion" name="action" value="connexion" checked> Connexion</label>
-        <label><input type="radio" id="creation" name="action" value="creation"> Créer un compte</label>
-      </div>
-
-      <button type="submit">Envoyer</button>
-    </form>
   </div>
 </body>
 </html>

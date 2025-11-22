@@ -87,8 +87,9 @@
       <p>Aucun article sélectionné.</p>
     {% endif %}
 
-    <form action="/api/banque" method="post">
+    <form action="/banque" method="post">
       <input type="hidden" name="nom" value="{{ nom }}">
+      <input type="hidden" name="token" value="{{ token }}">
       <button type="submit">Valider</button>
     </form>
   </div>

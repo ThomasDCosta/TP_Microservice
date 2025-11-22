@@ -78,11 +78,11 @@
 </head>
 <body>
   <div class="container">
-    <h1>Bienvenue, {{ nom }}.</h1>
-    <form action="/api/article" method="post">
-  <input type="hidden" name="nom" value="{{ nom }}">
-  <!-- ✅ On ajoute ici le token JWT -->
+    <h1>Bienvenue, {{ username }}.</h1>
+    <form action="/panier" method="post">
+  <input type="hidden" name="username" value="{{ username }}">
   <input type="hidden" name="token" value="{{ token }}">
+  <!-- ✅ On ajoute ici le token JWT -->
 
   <label><input type="checkbox" name="article" value="Article 1"> Article 1</label>
   <label><input type="checkbox" name="article" value="Article 2"> Article 2</label>
