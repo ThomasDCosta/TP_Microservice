@@ -1,0 +1,28 @@
+import sqlite3
+
+# Chemin vers votre fichier SQLite
+db_path = r"C:\Users\thomd\OneDrive\Documents\Thomas\ESME\Inge 3\Microservice\Test\microservices\auth_service\ma_base.db"
+
+# Connexion à la base de données
+conn = sqlite3.connect(db_path)
+cursor = conn.cursor()
+
+# Exemple : lister toutes les tables de la base
+cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+tables = cursor.fetchall()
+print("Tables présentes :", tables)
+
+# Exemple : lister toutes les colonnes d'une table spécifique
+table_name = "utilisateurs"
+cursor.execute(f"PRAGMA table_info({table_name});")
+columns = cursor.fetchall()
+print(f"Colonnes de la table {table_name} :", columns)
+
+# Exemple : lire toutes les lignes de la table utilisateurs
+cursor.execute(f"SELECT * FROM {table_name};")
+rows = cursor.fetchall()
+for row in rows:
+    print(row)
+
+# Fermeture de la connexion
+conn.close()
