@@ -47,16 +47,16 @@ def utilisateurs():
             # Hache le mot de passe
             mdp_hache = generate_password_hash(mdp)
 
-            # 🔹 Génère un token JWT pour le nouvel utilisateur
+            #  Génère un token JWT pour le nouvel utilisateur
             expiration = datetime.datetime.utcnow() + datetime.timedelta(hours=1)
             token = jwt.encode({"nom": nom, "exp": expiration}, SECRET_KEY, algorithm="HS256")
 
-            # 🔹 Insère le nouvel utilisateur avec son token
+            #  Insère le nouvel utilisateur avec son token
             cursor.execute("INSERT INTO utilisateurs (nom, mdp, token) VALUES (?, ?, ?)", (nom, mdp_hache, token))
             conn.commit()
             conn.close()
 
-            # 🔹 Envoie le token au template article.html
+            #  Envoie le token au template article.html
             return render_template('article.html', nom=nom, token=token)
 
 
