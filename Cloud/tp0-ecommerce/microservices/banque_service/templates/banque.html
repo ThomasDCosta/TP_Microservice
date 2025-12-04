@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Banque</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #eaf1f8, #cfd9e9);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    .container {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+      padding: 40px 50px;
+      max-width: 420px;
+      width: 90%;
+      text-align: center;
+    }
+
+    h2 {
+      color: #333;
+      font-size: 1.5rem;
+      margin-bottom: 20px;
+    }
+
+    p {
+      color: #444;
+      font-size: 1.05rem;
+      background-color: #f6f9fc;
+      border-radius: 8px;
+      padding: 15px 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      line-height: 1.5;
+    }
+
+    .success {
+      color: #0b8f3e;
+      font-weight: 600;
+    }
+
+    .error {
+      color: #c62828;
+      font-weight: 600;
+    }
+  </style>
+<h2>Opération bancaire pour {{ nom }}</h2>
+
+<p>{{ resultat }}</p>
+<p>État du circuit : {{ etat }}</p>
+
+<form method="POST" action="http://localhost:5003/banque">
+    <input type="hidden" name="nom" value="{{ nom }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit">Réessayer</button>
+</form>

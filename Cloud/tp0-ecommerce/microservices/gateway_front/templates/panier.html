@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Confirmation</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #f6f9fc, #dce3f0);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    .container {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+      padding: 40px 50px;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+    }
+
+    h1 {
+      color: #333;
+      font-size: 1.6rem;
+      margin-bottom: 20px;
+    }
+
+    p {
+      color: #555;
+      font-size: 1rem;
+      margin-bottom: 15px;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin-bottom: 25px;
+    }
+
+    li {
+      background-color: #f2f6fc;
+      border-radius: 8px;
+      margin: 6px 0;
+      padding: 8px 12px;
+      color: #333;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    button {
+      background-color: #0077cc;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background-color 0.3s ease, transform 0.1s ease;
+    }
+
+    button:hover {
+      background-color: #005fa3;
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Merci pour ta commande, {{ nom }} !</h1>
+
+    {% if articles %}
+      <p>Tu as choisi :</p>
+      <ul>
+        {% for a in articles %}
+          <li>{{ a }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Aucun article sélectionné.</p>
+    {% endif %}
+
+    <form action="http://localhost:5003/banque" method="post">
+      <input type="hidden" name="nom" value="{{ nom }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button type="submit">Valider</button>
+    </form>
+  </div>
+</body>
+</html>

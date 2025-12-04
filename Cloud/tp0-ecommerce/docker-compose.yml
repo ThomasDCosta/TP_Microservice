@@ -1,0 +1,15 @@
+services:
+  catalog:
+    image: nginxdemos/hello:latest
+    container_name: catalog-service
+    environment:
+      - SERVICE_NAME=catalog
+    ports:
+      - "8081:80"
+  cart:
+    image: nginxdemos/hello:latest
+    container_name: cart-service
+    environment:
+      - SERVICE_NAME=cart
+    ports:
+      - "8082:80"
